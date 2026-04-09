@@ -1,0 +1,6 @@
+;!@Install@!UTF-8!
+Title="海洋水族馆锁屏"
+BeginPrompt="是否启动海洋水族馆锁屏？"
+Progress="yes"
+RunProgram="powershell.exe -ExecutionPolicy Bypass -File LockScreen.ps1"
+;!@InstallEnd@!
