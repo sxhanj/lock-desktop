@@ -32,7 +32,7 @@ class LockScreenApp:
     def __init__(self, root):
         """初始化应用程序 - 严格按照 Spec 1.1 主窗口属性"""
         self.root = root
-        self.root.title("Ocean Aquarium Lock Screen")  # Spec 1.1: 标题
+        self.root.title("海洋水族馆锁屏")  # Spec 1.1: 标题
         self.root.geometry("1000x700")  # Spec 1.1: 初始大小 1000x700
         self.root.configure(bg='#F0F8FF')  # Spec 1.1: 背景颜色 AliceBlue
         
@@ -55,15 +55,15 @@ class LockScreenApp:
         self.buttons = []
         self.positions = []
         
-        # 键盘钩子相关 (用于拦截 Alt+Tab 等系统键)
-        self.keyboard_hook = None
-        self.hook_proc = None
-        
         # 管理员密码相关 (Spec 4)
         self.config_dir = self.get_config_dir()
         self.config_file = os.path.join(self.config_dir, "config.json")
         self.admin_password_hash = None
         self.is_first_run = True
+        
+        # 键盘钩子相关 (用于拦截 Alt+Tab 等系统键)
+        self.keyboard_hook = None
+        self.hook_proc = None
         
         # 加载或初始化配置
         self.load_or_create_config()
@@ -71,19 +71,19 @@ class LockScreenApp:
         # Spec 1.3: 创建状态标签 (宽度200, 高度30)
         self.status_label = tk.Label(
             root,
-            text="Status: Unlocked",
-            font=("Arial", 14),  # Arial 14号
+            text="状态：未锁定",  # 中文
+            font=("微软雅黑", 14),  # 微软雅黑 14号
             bg='#F0F8FF',
             width=25,  # 约200像素
             height=1,  # 30像素
             anchor='center'
         )
         
-        # Spec 1.3: 创建锁定按钮 (100x30, 橙色背景, Arial 12号粗体)
+        # Spec 1.3: 创建锁定按钮 (100x30, 橙色背景, 微软雅黑 12号粗体)
         self.lock_btn = tk.Button(
             root,
-            text="Lock",
-            font=("Arial", 12, "bold"),
+            text="锁定",  # 中文
+            font=("微软雅黑", 12, "bold"),
             bg='orange',  # 橙色背景
             width=12,  # 约100像素
             height=1,  # 30像素
@@ -93,8 +93,8 @@ class LockScreenApp:
         # Spec 1.3: 创建解锁按钮 (100x30, 浅绿色背景) - 初始隐藏
         self.unlock_btn = tk.Button(
             root,
-            text="Unlock",
-            font=("Arial", 12, "bold"),
+            text="解锁",  # 中文
+            font=("微软雅黑", 12, "bold"),
             bg='lightgreen',  # 浅绿色背景
             width=12,
             height=1,
@@ -104,8 +104,8 @@ class LockScreenApp:
         # Spec 1.3: 创建管理员按钮 (100x30, 灰色背景) - 初始隐藏
         self.admin_btn = tk.Button(
             root,
-            text="Admin",
-            font=("Arial", 12, "bold"),
+            text="管理员",  # 中文
+            font=("微软雅黑", 12, "bold"),
             bg='#D3D3D3',  # 灰色背景
             width=12,
             height=1,
@@ -192,7 +192,7 @@ class LockScreenApp:
             with open(self.config_file, 'w', encoding='utf-8') as f:
                 json.dump(config, f, ensure_ascii=False, indent=2)
         except Exception as e:
-            messagebox.showerror("Error", f"保存配置失败：{e}")
+            messagebox.showerror("错误", f"保存配置失败：{e}")  # 中文
     
     def hash_password(self, password):
         """SHA-256 哈希密码 (Spec 4.1)"""
@@ -207,25 +207,26 @@ class LockScreenApp:
     def show_first_run_dialog(self):
         """首次运行设置对话框 (Spec 4.2)"""
         dialog = tk.Toplevel(self.root)
-        dialog.title("首次运行设置")
+        dialog.title("首次运行设置")  # 中文
         dialog.geometry("400x300")
         dialog.transient(self.root)
         dialog.grab_set()
         dialog.resizable(False, False)
+        dialog.configure(bg='#F5F5F5')  # 浅灰色背景
         
-        tk.Label(dialog, text="欢迎使用海洋水族馆锁屏！", font=("Arial", 14, "bold")).pack(pady=20)
-        tk.Label(dialog, text="请设置管理员密码（至少 4 位）：", font=("Arial", 10)).pack(pady=5)
+        tk.Label(dialog, text="欢迎使用海洋水族馆锁屏！", font=("微软雅黑", 16, "bold"), bg='#F5F5F5', fg='#2E8B57').pack(pady=20)  # 中文
+        tk.Label(dialog, text="请设置管理员密码（至少 4 位）：", font=("微软雅黑", 11), bg='#F5F5F5').pack(pady=5)  # 中文
         
-        password_frame = tk.Frame(dialog)
+        password_frame = tk.Frame(dialog, bg='#F5F5F5')
         password_frame.pack(pady=10)
-        tk.Label(password_frame, text="密码：").grid(row=0, column=0, padx=5, pady=5)
-        password_entry = tk.Entry(password_frame, show="•", width=30)
+        tk.Label(password_frame, text="密码：", font=("微软雅黑", 10), bg='#F5F5F5').grid(row=0, column=0, padx=5, pady=5)  # 中文
+        password_entry = tk.Entry(password_frame, show="•", width=30, font=("微软雅黑", 10))
         password_entry.grid(row=0, column=1, padx=5, pady=5)
         
-        confirm_frame = tk.Frame(dialog)
+        confirm_frame = tk.Frame(dialog, bg='#F5F5F5')
         confirm_frame.pack(pady=10)
-        tk.Label(confirm_frame, text="确认密码：").grid(row=0, column=0, padx=5, pady=5)
-        confirm_entry = tk.Entry(confirm_frame, show="•", width=30)
+        tk.Label(confirm_frame, text="确认密码：", font=("微软雅黑", 10), bg='#F5F5F5').grid(row=0, column=0, padx=5, pady=5)  # 中文
+        confirm_entry = tk.Entry(confirm_frame, show="•", width=30, font=("微软雅黑", 10))
         confirm_entry.grid(row=0, column=1, padx=5, pady=5)
         
         def on_submit():
@@ -233,35 +234,36 @@ class LockScreenApp:
             confirm_password = confirm_entry.get()
             
             if len(password) < 4:
-                messagebox.showerror("Error", "密码至少需要 4 位", parent=dialog)
+                messagebox.showerror("错误", "密码至少需要 4 位", parent=dialog)  # 中文
                 return
             
             if password != confirm_password:
-                messagebox.showerror("Error", "两次输入的密码不一致", parent=dialog)
+                messagebox.showerror("错误", "两次输入的密码不一致", parent=dialog)  # 中文
                 return
             
             self.admin_password_hash = self.hash_password(password)
             self.is_first_run = False
             self.save_config()
             
-            messagebox.showinfo("Success", "设置成功！", parent=dialog)
+            messagebox.showinfo("成功", "设置成功！", parent=dialog)  # 中文
             dialog.destroy()
         
-        tk.Button(dialog, text="确定", font=("Arial", 12, "bold"), command=on_submit).pack(pady=20)
+        tk.Button(dialog, text="确 定", font=("微软雅黑", 11, "bold"), bg='#4CAF50', fg='white', width=12, command=on_submit).pack(pady=20)  # 中文
         dialog.protocol("WM_DELETE_WINDOW", lambda: None)
     
     def show_admin_dialog(self):
         """管理员选项对话框 (Spec 4.3/4.4)"""
         dialog = tk.Toplevel(self.root)
-        dialog.title("管理员选项")
-        dialog.geometry("300x180")
+        dialog.title("管理员选项")  # 中文
+        dialog.geometry("350x200")
         dialog.transient(self.root)
         dialog.grab_set()
         dialog.resizable(False, False)
+        dialog.configure(bg='#F5F5F5')  # 浅灰色背景
         
-        tk.Label(dialog, text="请选择操作", font=("Arial", 14, "bold")).pack(pady=15)
+        tk.Label(dialog, text="请选择操作", font=("微软雅黑", 14, "bold"), bg='#F5F5F5', fg='#333333').pack(pady=15)  # 中文
         
-        btn_frame = tk.Frame(dialog)
+        btn_frame = tk.Frame(dialog, bg='#F5F5F5')
         btn_frame.pack(pady=10)
         
         def on_unlock():
@@ -272,79 +274,81 @@ class LockScreenApp:
             dialog.destroy()
             self.show_change_password_dialog()
         
-        tk.Button(btn_frame, text="🔓 密码解锁", font=("Arial", 11), width=12, height=2, command=on_unlock).grid(row=0, column=0, padx=10, pady=10)
-        tk.Button(btn_frame, text="✏️ 修改密码", font=("Arial", 11), width=12, height=2, command=on_change).grid(row=0, column=1, padx=10, pady=10)
+        tk.Button(btn_frame, text="🔓 密码解锁", font=("微软雅黑", 11), width=12, height=2, bg='#2196F3', fg='white', command=on_unlock).grid(row=0, column=0, padx=10, pady=10)  # 中文
+        tk.Button(btn_frame, text="✏️ 修改密码", font=("微软雅黑", 11), width=12, height=2, bg='#FF9800', fg='white', command=on_change).grid(row=0, column=1, padx=10, pady=10)  # 中文
         
-        tk.Button(dialog, text="取消", font=("Arial", 10), command=dialog.destroy).pack(pady=10)
+        tk.Button(dialog, text="取 消", font=("微软雅黑", 10), width=10, command=dialog.destroy).pack(pady=10)  # 中文
     
     def show_password_unlock_dialog(self):
         """密码解锁对话框"""
         dialog = tk.Toplevel(self.root)
-        dialog.title("密码解锁")
-        dialog.geometry("350x130")
+        dialog.title("密码解锁")  # 中文
+        dialog.geometry("380x160")
         dialog.transient(self.root)
         dialog.grab_set()
         dialog.resizable(False, False)
+        dialog.configure(bg='#F5F5F5')  # 浅灰色背景
         
-        tk.Label(dialog, text="请输入管理员密码：", font=("Arial", 11)).pack(pady=10)
-        password_entry = tk.Entry(dialog, show="•", width=28)
-        password_entry.pack(pady=5)
+        tk.Label(dialog, text="请输入管理员密码：", font=("微软雅黑", 12), bg='#F5F5F5').pack(pady=15)  # 中文
+        password_entry = tk.Entry(dialog, show="•", width=30, font=("微软雅黑", 11))
+        password_entry.pack(pady=8)
         
         def on_submit():
             if self.verify_password(password_entry.get()):
                 self.do_unlock()
                 dialog.destroy()
-                messagebox.showinfo("Information", "Unlock successful")
+                messagebox.showinfo("信息", "解锁成功")  # 中文
             else:
-                messagebox.showerror("Error", "密码错误", parent=dialog)
+                messagebox.showerror("错误", "密码错误", parent=dialog)  # 中文
                 password_entry.delete(0, tk.END)
         
-        tk.Button(dialog, text="确定", font=("Arial", 11), command=on_submit).pack(pady=10)
+        tk.Button(dialog, text="确 定", font=("微软雅黑", 11, "bold"), bg='#4CAF50', fg='white', width=12, command=on_submit).pack(pady=15)  # 中文
     
     def show_change_password_dialog(self):
         """修改密码对话框"""
         dialog = tk.Toplevel(self.root)
-        dialog.title("修改管理员密码")
-        dialog.geometry("360x220")
+        dialog.title("修改管理员密码")  # 中文
+        dialog.geometry("400x250")
         dialog.transient(self.root)
         dialog.grab_set()
         dialog.resizable(False, False)
+        dialog.configure(bg='#F5F5F5')  # 浅灰色背景
         
-        old_frame = tk.Frame(dialog)
-        old_frame.pack(pady=8)
-        tk.Label(old_frame, text="原密码：", font=("Arial", 10)).grid(row=0, column=0, padx=5)
-        old_pwd = tk.Entry(old_frame, show="•", width=22)
+        old_frame = tk.Frame(dialog, bg='#F5F5F5')
+        old_frame.pack(pady=10)
+        tk.Label(old_frame, text="原密码：", font=("微软雅黑", 10), bg='#F5F5F5').grid(row=0, column=0, padx=5)  # 中文
+        old_pwd = tk.Entry(old_frame, show="•", width=25, font=("微软雅黑", 10))
         old_pwd.grid(row=0, column=1, padx=5)
         
-        new_frame = tk.Frame(dialog)
-        new_frame.pack(pady=8)
-        tk.Label(new_frame, text="新密码：", font=("Arial", 10)).grid(row=0, column=0, padx=5)
-        new_pwd = tk.Entry(new_frame, show="•", width=22)
+        new_frame = tk.Frame(dialog, bg='#F5F5F5')
+        new_frame.pack(pady=10)
+        tk.Label(new_frame, text="新密码：", font=("微软雅黑", 10), bg='#F5F5F5').grid(row=0, column=0, padx=5)  # 中文
+        new_pwd = tk.Entry(new_frame, show="•", width=25, font=("微软雅黑", 10))
         new_pwd.grid(row=0, column=1, padx=5)
         
-        conf_frame = tk.Frame(dialog)
-        conf_frame.pack(pady=8)
-        tk.Label(conf_frame, text="确认新密码：", font=("Arial", 10)).grid(row=0, column=0, padx=5)
-        conf_pwd = tk.Entry(conf_frame, show="•", width=22)
+        conf_frame = tk.Frame(dialog, bg='#F5F5F5')
+        conf_frame.pack(pady=10)
+        tk.Label(conf_frame, text="确认新密码：", font=("微软雅黑", 10), bg='#F5F5F5').grid(row=0, column=0, padx=5)  # 中文
+        conf_pwd = tk.Entry(conf_frame, show="•", width=25, font=("微软雅黑", 10))
         conf_pwd.grid(row=0, column=1, padx=5)
         
         def on_submit():
             if not self.verify_password(old_pwd.get()):
-                messagebox.showerror("Error", "原密码错误", parent=dialog)
+                messagebox.showerror("错误", "原密码错误", parent=dialog)  # 中文
                 return
             if len(new_pwd.get()) < 4:
-                messagebox.showerror("Error", "新密码至少需要 4 位", parent=dialog)
+                messagebox.showerror("错误", "新密码至少需要 4 位", parent=dialog)  # 中文
                 return
             if new_pwd.get() != conf_pwd.get():
-                messagebox.showerror("Error", "两次新密码不一致", parent=dialog)
+                messagebox.showerror("错误", "两次新密码不一致", parent=dialog)  # 中文
                 return
             
             self.admin_password_hash = self.hash_password(new_pwd.get())
             self.save_config()
-            messagebox.showinfo("Success", "密码修改成功！", parent=dialog)
+            messagebox.showinfo("成功", "密码修改成功！", parent=dialog)  # 中文
             dialog.destroy()
         
-        tk.Button(dialog, text="确定", font=("Arial", 11), command=on_submit).pack(pady=12)
+        tk.Button(dialog, text="确 定", font=("微软雅黑", 11, "bold"), bg='#4CAF50', fg='white', width=12, command=on_submit).pack(pady=15)  # 中文
     
     def create_animal_buttons(self):
         """创建12个动物按钮 (Spec 1.2)"""
@@ -464,13 +468,13 @@ class LockScreenApp:
     def lock_screen(self):
         """执行锁定操作 (Spec 3.3)"""
         if len(self.click_sequence) == 0:
-            messagebox.showinfo("Information", "Please select at least one ocean animal")
+            messagebox.showinfo("提示", "请选择至少一个海洋动物")  # 中文
             return
         
         # 保存序列并锁定
         self.lock_sequence = self.click_sequence.copy()
         self.locked = True
-        self.status_label.config(text="Status: Locked", fg='red')
+        self.status_label.config(text="状态：已锁定", fg='red')  # 中文
         
         # 清空点击序列和颜色
         self.click_sequence = []
@@ -491,19 +495,19 @@ class LockScreenApp:
         
         if self.click_sequence != self.lock_sequence:
             self.showing_messagebox = True
-            messagebox.showerror("Error", "Unlock failed, please try again")
+            messagebox.showerror("错误", "解锁失败，请重试")  # 中文
             self.showing_messagebox = False
             self.click_sequence = []
             for btn in self.buttons:
                 btn.config(bg='SystemButtonFace')
         else:
             self.do_unlock()
-            messagebox.showinfo("Information", "Unlock successful")
+            messagebox.showinfo("信息", "解锁成功")  # 中文
     
     def do_unlock(self):
         """实际执行解锁"""
         self.locked = False
-        self.status_label.config(text="Status: Unlocked", fg='black')
+        self.status_label.config(text="状态：未锁定", fg='black')  # 中文
         
         # 停止洗牌定时器
         self.stop_shuffle_timer()
@@ -541,7 +545,7 @@ class LockScreenApp:
         
         # 恢复窗口
         # self.root.overrideredirect(False)  # 注释掉
-        self.root.title("Ocean Aquarium Lock Screen")
+        self.root.title("海洋水族馆锁屏")  # 中文
         self.root.attributes('-fullscreen', False)
         self.root.attributes('-topmost', False)
         self.root.geometry("1000x700")
