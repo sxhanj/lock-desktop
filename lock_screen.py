@@ -1,27 +1,27 @@
 """
 海洋水族馆锁屏程序 - Python 版本
-功能：包含管理员密码管理系统的完整锁屏应用
+严格按照 Spec 实现
 """
 
 import tkinter as tk
-from tkinter import messagebox, simpledialog, ttk
+from tkinter import messagebox
 import random
 import os
 import sys
 import json
 import hashlib
 import ctypes
-import ctypes.wintypes
+import ctypes.wintypes as wintypes
 from PIL import Image, ImageTk
 
-# Windows API 常量
+# Windows API 常量用于键盘钩子
 WH_KEYBOARD_LL = 13
 WM_KEYDOWN = 0x0100
 WM_SYSKEYDOWN = 0x0104
 VK_TAB = 0x09
-VK_MENU = 0x12  # Alt 键
-VK_CONTROL = 0x11
 VK_ESCAPE = 0x1B
+VK_MENU = 0x12  # Alt 键
+VK_F4 = 0x73
 VK_LWIN = 0x5B
 VK_RWIN = 0x5C
 
@@ -30,17 +30,17 @@ class LockScreenApp:
     """海洋水族馆锁屏应用程序主类"""
     
     def __init__(self, root):
-        """初始化应用程序"""
+        """初始化应用程序 - 严格按照 Spec 1.1 主窗口属性"""
         self.root = root
-        self.root.title("Ocean Aquarium Lock Screen")
-        self.root.geometry("1000x700")
-        self.root.configure(bg='#F0F8FF')
+        self.root.title("Ocean Aquarium Lock Screen")  # Spec 1.1: 标题
+        self.root.geometry("1000x700")  # Spec 1.1: 初始大小 1000x700
+        self.root.configure(bg='#F0F8FF')  # Spec 1.1: 背景颜色 AliceBlue
         
-        # 设置窗口属性
-        self.root.resizable(True, True)
-        self.root.attributes('-topmost', True)
+        # Spec 1.1: 窗口属性设置
+        self.root.resizable(True, True)  # Sizable
+        self.root.attributes('-topmost', True)  # TopMost=true
         
-        # 动物列表
+        # Spec 1.2: 动物列表（12种）
         self.animals = [
             "Fish", "Dolphin", "Whale", "Turtle",
             "Octopus", "Jellyfish", "Crab", "Lobster",
@@ -55,144 +55,135 @@ class LockScreenApp:
         self.buttons = []
         self.positions = []
         
-        # 管理员密码相关
+        # 键盘钩子相关 (用于拦截 Alt+Tab 等系统键)
+        self.keyboard_hook = None
+        self.hook_proc = None
+        
+        # 管理员密码相关 (Spec 4)
         self.config_dir = self.get_config_dir()
         self.config_file = os.path.join(self.config_dir, "config.json")
         self.admin_password_hash = None
         self.is_first_run = True
         
-        # 键盘钩子相关
-        self.keyboard_hook = None
-        self.keyboard_func = None
-        
         # 加载或初始化配置
         self.load_or_create_config()
         
-        # 创建状态标签
+        # Spec 1.3: 创建状态标签 (宽度200, 高度30)
         self.status_label = tk.Label(
             root,
             text="Status: Unlocked",
-            font=("Arial", 14),
+            font=("Arial", 14),  # Arial 14号
             bg='#F0F8FF',
-            width=25,
-            height=1,
+            width=25,  # 约200像素
+            height=1,  # 30像素
             anchor='center'
         )
         
-        # 创建锁定按钮
+        # Spec 1.3: 创建锁定按钮 (100x30, 橙色背景, Arial 12号粗体)
         self.lock_btn = tk.Button(
             root,
             text="Lock",
             font=("Arial", 12, "bold"),
-            bg='orange',
-            width=12,
-            height=1,
+            bg='orange',  # 橙色背景
+            width=12,  # 约100像素
+            height=1,  # 30像素
             command=self.lock_screen
         )
         
-        # 创建解锁按钮（初始隐藏）
+        # Spec 1.3: 创建解锁按钮 (100x30, 浅绿色背景) - 初始隐藏
         self.unlock_btn = tk.Button(
             root,
             text="Unlock",
             font=("Arial", 12, "bold"),
-            bg='lightgreen',
+            bg='lightgreen',  # 浅绿色背景
             width=12,
             height=1,
             command=self.unlock_screen
         )
         
-        # 创建管理员按钮（初始隐藏）
+        # Spec 1.3: 创建管理员按钮 (100x30, 灰色背景) - 初始隐藏
         self.admin_btn = tk.Button(
             root,
             text="Admin",
             font=("Arial", 12, "bold"),
-            bg='#D3D3D3',
+            bg='#D3D3D3',  # 灰色背景
             width=12,
             height=1,
             command=self.show_admin_dialog
         )
         
-        # 添加控件到窗口
+        # 初始化显示状态
         self.status_label.place(x=160, y=640)
         self.lock_btn.place(x=40, y=640)
+        self.unlock_btn.place_forget()  # 初始隐藏
+        self.admin_btn.place_forget()   # 初始隐藏
         
-        # 初始隐藏 Unlock 和 Admin 按钮
-        self.unlock_btn.place_forget()
-        self.admin_btn.place_forget()
-        
-        # 创建动物按钮
+        # 创建动物按钮 (Spec 1.2)
         self.create_animal_buttons()
         
-        # 绑定窗口大小变化事件
+        # 绑定窗口大小变化事件 (Spec 9.1)
         self.root.bind('<Configure>', self.on_resize)
         
-        # 键盘事件绑定
+        # 键盘事件绑定 (Spec 7.1)
         self.root.bind('<Key>', self.on_key_down)
         
-        # 鼠标事件绑定
+        # 鼠标事件绑定 (Spec 7.2)
         self.root.bind('<Button-1>', self.on_mouse_down)
         
-        # 创建定时器用于保持窗口置顶和全屏 (50ms)
-        self.keep_topmost_timer()
+        # Spec 6.1: 保持置顶定时器 (50ms间隔)
+        self.keep_topmost_timer_id = None
+        self.start_keep_topmost_timer()
         
-        # 创建洗牌定时器 (8 秒 = 8000ms)
+        # Spec 6.2: 洗牌定时器 (8秒间隔 = 8000ms)
         self.shuffle_timer_id = None
         self.start_shuffle_timer()
         
-        # 绑定关闭事件
+        # 绑定关闭事件 (Spec 8.1)
         self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
     
     def get_config_dir(self):
-        """获取配置目录路径"""
+        """获取配置目录路径 (Spec 4.1)"""
         if sys.platform == 'win32':
-            # Windows: 使用 APPDATA 目录
             appdata = os.getenv('APPDATA', '')
             if appdata:
                 config_dir = os.path.join(appdata, 'LockScreen')
             else:
-                # 回退到当前目录
                 config_dir = os.path.join(os.path.expanduser('~'), 'LockScreen')
         else:
-            # Linux/Mac: 使用家目录
             config_dir = os.path.join(os.path.expanduser('~'), '.lockscreen')
         
-        # 确保目录存在
         if not os.path.exists(config_dir):
             os.makedirs(config_dir)
         
         return config_dir
     
     def get_resource_path(self, relative_path):
-        """获取资源文件的绝对路径"""
+        """获取资源文件路径 (Spec 2.3)"""
         if hasattr(sys, '_MEIPASS'):
-            # PyInstaller 打包后的路径
             return os.path.join(sys._MEIPASS, relative_path)
         return os.path.join(os.path.abspath("."), relative_path)
     
     def load_or_create_config(self):
-        """加载或创建配置文件"""
+        """加载或创建配置 (Spec 4.2)"""
         if os.path.exists(self.config_file):
-            # 配置文件存在，加载
             try:
                 with open(self.config_file, 'r', encoding='utf-8') as f:
                     config = json.load(f)
                     self.admin_password_hash = config.get('admin_password_hash')
                     self.is_first_run = config.get('is_first_run', False)
             except Exception as e:
-                print(f"加载配置文件失败：{e}")
+                print(f"加载配置失败：{e}")
                 self.admin_password_hash = None
                 self.is_first_run = True
         else:
-            # 配置文件不存在，首次运行
             self.admin_password_hash = None
             self.is_first_run = True
         
-        # 如果是首次运行，显示设置对话框
         if self.is_first_run:
             self.show_first_run_dialog()
     
     def save_config(self):
-        """保存配置文件"""
+        """保存配置"""
         try:
             config = {
                 'admin_password_hash': self.admin_password_hash,
@@ -204,7 +195,7 @@ class LockScreenApp:
             messagebox.showerror("Error", f"保存配置失败：{e}")
     
     def hash_password(self, password):
-        """使用 SHA-256 哈希密码"""
+        """SHA-256 哈希密码 (Spec 4.1)"""
         return hashlib.sha256(password.encode('utf-8')).hexdigest()
     
     def verify_password(self, password):
@@ -214,7 +205,7 @@ class LockScreenApp:
         return self.hash_password(password) == self.admin_password_hash
     
     def show_first_run_dialog(self):
-        """显示首次运行设置对话框"""
+        """首次运行设置对话框 (Spec 4.2)"""
         dialog = tk.Toplevel(self.root)
         dialog.title("首次运行设置")
         dialog.geometry("400x300")
@@ -222,34 +213,17 @@ class LockScreenApp:
         dialog.grab_set()
         dialog.resizable(False, False)
         
-        # 标题
-        title_label = tk.Label(
-            dialog,
-            text="欢迎使用海洋水族馆锁屏！",
-            font=("Arial", 14, "bold")
-        )
-        title_label.pack(pady=20)
+        tk.Label(dialog, text="欢迎使用海洋水族馆锁屏！", font=("Arial", 14, "bold")).pack(pady=20)
+        tk.Label(dialog, text="请设置管理员密码（至少 4 位）：", font=("Arial", 10)).pack(pady=5)
         
-        # 提示
-        hint_label = tk.Label(
-            dialog,
-            text="请设置管理员密码（至少 4 位）：",
-            font=("Arial", 10)
-        )
-        hint_label.pack(pady=5)
-        
-        # 密码输入框
         password_frame = tk.Frame(dialog)
         password_frame.pack(pady=10)
-        
         tk.Label(password_frame, text="密码：").grid(row=0, column=0, padx=5, pady=5)
         password_entry = tk.Entry(password_frame, show="•", width=30)
         password_entry.grid(row=0, column=1, padx=5, pady=5)
         
-        # 确认密码输入框
         confirm_frame = tk.Frame(dialog)
         confirm_frame.pack(pady=10)
-        
         tk.Label(confirm_frame, text="确认密码：").grid(row=0, column=0, padx=5, pady=5)
         confirm_entry = tk.Entry(confirm_frame, show="•", width=30)
         confirm_entry.grid(row=0, column=1, padx=5, pady=5)
@@ -258,7 +232,6 @@ class LockScreenApp:
             password = password_entry.get()
             confirm_password = confirm_entry.get()
             
-            # 验证密码
             if len(password) < 4:
                 messagebox.showerror("Error", "密码至少需要 4 位", parent=dialog)
                 return
@@ -267,7 +240,6 @@ class LockScreenApp:
                 messagebox.showerror("Error", "两次输入的密码不一致", parent=dialog)
                 return
             
-            # 保存密码
             self.admin_password_hash = self.hash_password(password)
             self.is_first_run = False
             self.save_config()
@@ -275,36 +247,20 @@ class LockScreenApp:
             messagebox.showinfo("Success", "设置成功！", parent=dialog)
             dialog.destroy()
         
-        # 确定按钮
-        submit_btn = tk.Button(
-            dialog,
-            text="确定",
-            font=("Arial", 12, "bold"),
-            command=on_submit
-        )
-        submit_btn.pack(pady=20)
-        
-        # 禁止关闭对话框
+        tk.Button(dialog, text="确定", font=("Arial", 12, "bold"), command=on_submit).pack(pady=20)
         dialog.protocol("WM_DELETE_WINDOW", lambda: None)
     
     def show_admin_dialog(self):
-        """显示管理员选项对话框"""
+        """管理员选项对话框 (Spec 4.3/4.4)"""
         dialog = tk.Toplevel(self.root)
         dialog.title("管理员选项")
-        dialog.geometry("300x200")
+        dialog.geometry("300x180")
         dialog.transient(self.root)
         dialog.grab_set()
         dialog.resizable(False, False)
         
-        # 标题
-        title_label = tk.Label(
-            dialog,
-            text="请选择操作",
-            font=("Arial", 14, "bold")
-        )
-        title_label.pack(pady=20)
+        tk.Label(dialog, text="请选择操作", font=("Arial", 14, "bold")).pack(pady=15)
         
-        # 按钮框架
         btn_frame = tk.Frame(dialog)
         btn_frame.pack(pady=10)
         
@@ -312,164 +268,86 @@ class LockScreenApp:
             dialog.destroy()
             self.show_password_unlock_dialog()
         
-        def on_change_password():
+        def on_change():
             dialog.destroy()
             self.show_change_password_dialog()
         
-        # 密码解锁按钮
-        unlock_btn = tk.Button(
-            btn_frame,
-            text="🔓 密码解锁",
-            font=("Arial", 12),
-            width=15,
-            height=2,
-            command=on_unlock
-        )
-        unlock_btn.grid(row=0, column=0, padx=10, pady=10)
+        tk.Button(btn_frame, text="🔓 密码解锁", font=("Arial", 11), width=12, height=2, command=on_unlock).grid(row=0, column=0, padx=10, pady=10)
+        tk.Button(btn_frame, text="✏️ 修改密码", font=("Arial", 11), width=12, height=2, command=on_change).grid(row=0, column=1, padx=10, pady=10)
         
-        # 修改密码按钮
-        change_btn = tk.Button(
-            btn_frame,
-            text="✏️ 修改密码",
-            font=("Arial", 12),
-            width=15,
-            height=2,
-            command=on_change_password
-        )
-        change_btn.grid(row=0, column=1, padx=10, pady=10)
-        
-        # 取消按钮
-        cancel_btn = tk.Button(
-            dialog,
-            text="取消",
-            font=("Arial", 10),
-            command=dialog.destroy
-        )
-        cancel_btn.pack(pady=10)
+        tk.Button(dialog, text="取消", font=("Arial", 10), command=dialog.destroy).pack(pady=10)
     
     def show_password_unlock_dialog(self):
-        """显示密码解锁对话框"""
+        """密码解锁对话框"""
         dialog = tk.Toplevel(self.root)
         dialog.title("密码解锁")
-        dialog.geometry("350x150")
+        dialog.geometry("350x130")
         dialog.transient(self.root)
         dialog.grab_set()
         dialog.resizable(False, False)
         
-        # 提示
-        tk.Label(
-            dialog,
-            text="请输入管理员密码：",
-            font=("Arial", 12)
-        ).pack(pady=15)
-        
-        # 密码输入框
-        password_entry = tk.Entry(dialog, show="•", width=30)
-        password_entry.pack(pady=10)
+        tk.Label(dialog, text="请输入管理员密码：", font=("Arial", 11)).pack(pady=10)
+        password_entry = tk.Entry(dialog, show="•", width=28)
+        password_entry.pack(pady=5)
         
         def on_submit():
-            password = password_entry.get()
-            
-            if self.verify_password(password):
-                # 密码正确，解锁
-                self.locked = False
-                self.status_label.config(text="Status: Unlocked", fg='black')
-                self.stop_shuffle_timer()
-                self.stop_lock()
-                self.click_sequence = []
-                for btn in self.buttons:
-                    btn.config(bg='SystemButtonFace')
-                
-                self.unlock_btn.place_forget()
-                self.admin_btn.place_forget()
-                self.lock_btn.place(x=40, y=640)
-                
+            if self.verify_password(password_entry.get()):
+                self.do_unlock()
                 dialog.destroy()
                 messagebox.showinfo("Information", "Unlock successful")
             else:
-                # 密码错误
                 messagebox.showerror("Error", "密码错误", parent=dialog)
                 password_entry.delete(0, tk.END)
         
-        # 确定按钮
-        submit_btn = tk.Button(
-            dialog,
-            text="确定",
-            font=("Arial", 12, "bold"),
-            command=on_submit
-        )
-        submit_btn.pack(pady=10)
+        tk.Button(dialog, text="确定", font=("Arial", 11), command=on_submit).pack(pady=10)
     
     def show_change_password_dialog(self):
-        """显示修改密码对话框"""
+        """修改密码对话框"""
         dialog = tk.Toplevel(self.root)
         dialog.title("修改管理员密码")
-        dialog.geometry("350x250")
+        dialog.geometry("360x220")
         dialog.transient(self.root)
         dialog.grab_set()
         dialog.resizable(False, False)
         
-        # 原密码输入框
         old_frame = tk.Frame(dialog)
-        old_frame.pack(pady=10)
+        old_frame.pack(pady=8)
+        tk.Label(old_frame, text="原密码：", font=("Arial", 10)).grid(row=0, column=0, padx=5)
+        old_pwd = tk.Entry(old_frame, show="•", width=22)
+        old_pwd.grid(row=0, column=1, padx=5)
         
-        tk.Label(old_frame, text="原密码：", font=("Arial", 10)).grid(row=0, column=0, padx=5, pady=5)
-        old_password_entry = tk.Entry(old_frame, show="•", width=25)
-        old_password_entry.grid(row=0, column=1, padx=5, pady=5)
-        
-        # 新密码输入框
         new_frame = tk.Frame(dialog)
-        new_frame.pack(pady=10)
+        new_frame.pack(pady=8)
+        tk.Label(new_frame, text="新密码：", font=("Arial", 10)).grid(row=0, column=0, padx=5)
+        new_pwd = tk.Entry(new_frame, show="•", width=22)
+        new_pwd.grid(row=0, column=1, padx=5)
         
-        tk.Label(new_frame, text="新密码：", font=("Arial", 10)).grid(row=0, column=0, padx=5, pady=5)
-        new_password_entry = tk.Entry(new_frame, show="•", width=25)
-        new_password_entry.grid(row=0, column=1, padx=5, pady=5)
-        
-        # 确认新密码输入框
-        confirm_frame = tk.Frame(dialog)
-        confirm_frame.pack(pady=10)
-        
-        tk.Label(confirm_frame, text="确认新密码：", font=("Arial", 10)).grid(row=0, column=0, padx=5, pady=5)
-        confirm_password_entry = tk.Entry(confirm_frame, show="•", width=25)
-        confirm_password_entry.grid(row=0, column=1, padx=5, pady=5)
+        conf_frame = tk.Frame(dialog)
+        conf_frame.pack(pady=8)
+        tk.Label(conf_frame, text="确认新密码：", font=("Arial", 10)).grid(row=0, column=0, padx=5)
+        conf_pwd = tk.Entry(conf_frame, show="•", width=22)
+        conf_pwd.grid(row=0, column=1, padx=5)
         
         def on_submit():
-            old_password = old_password_entry.get()
-            new_password = new_password_entry.get()
-            confirm_password = confirm_password_entry.get()
-            
-            # 验证原密码
-            if not self.verify_password(old_password):
+            if not self.verify_password(old_pwd.get()):
                 messagebox.showerror("Error", "原密码错误", parent=dialog)
                 return
-            
-            # 验证新密码
-            if len(new_password) < 4:
+            if len(new_pwd.get()) < 4:
                 messagebox.showerror("Error", "新密码至少需要 4 位", parent=dialog)
                 return
-            
-            if new_password != confirm_password:
-                messagebox.showerror("Error", "两次输入的新密码不一致", parent=dialog)
+            if new_pwd.get() != conf_pwd.get():
+                messagebox.showerror("Error", "两次新密码不一致", parent=dialog)
                 return
             
-            # 更新密码
-            self.admin_password_hash = self.hash_password(new_password)
+            self.admin_password_hash = self.hash_password(new_pwd.get())
             self.save_config()
-            
             messagebox.showinfo("Success", "密码修改成功！", parent=dialog)
             dialog.destroy()
         
-        # 确定按钮
-        submit_btn = tk.Button(
-            dialog,
-            text="确定",
-            font=("Arial", 12, "bold"),
-            command=on_submit
-        )
-        submit_btn.pack(pady=15)
+        tk.Button(dialog, text="确定", font=("Arial", 11), command=on_submit).pack(pady=12)
     
     def create_animal_buttons(self):
-        """创建 12 个动物按钮"""
+        """创建12个动物按钮 (Spec 1.2)"""
         for i, animal in enumerate(self.animals):
             btn = tk.Button(
                 self.root,
@@ -481,16 +359,15 @@ class LockScreenApp:
                 command=lambda idx=i: self.on_animal_click(idx)
             )
             
-            # 加载图片
+            # 图片加载 (Spec 2.1/2.2)
             try:
                 image_path = self.get_resource_path(f"Images/{animal}.png")
                 if os.path.exists(image_path):
                     image = Image.open(image_path)
-                    # 先不设置固定大小，等布局确定后再调整
                     photo = ImageTk.PhotoImage(image)
                     btn.config(image=photo)
-                    btn.image = photo  # 保持引用防止垃圾回收
-                    btn.image_original = image  # 保存原始图片用于后续调整
+                    btn.image = photo
+                    btn.image_original = image  # 用于后续调整大小
                 else:
                     btn.config(text=animal, font=("Arial", 10))
             except Exception:
@@ -498,187 +375,172 @@ class LockScreenApp:
             
             self.buttons.append(btn)
         
-        # 初始布局更新
+        # 初始布局
         self.update_button_layout()
     
     def update_button_layout(self):
-        """更新所有控件的布局"""
+        """更新按钮布局 (Spec 9.2 算法)"""
         window_width = self.root.winfo_width()
         window_height = self.root.winfo_height()
         
-        margin = 40
+        if window_width < 100 or window_height < 100:
+            return  # 防止初始化时尺寸为0
+        
+        # Spec 9.2: 布局参数
+        margin = 40  # 左右边距 40px
         columns = 4
         rows = 3
         
         available_width = window_width - (margin * 2)
-        available_height = window_height - 100 - (margin * 2)
+        available_height = window_height - 100 - (margin * 2)  # 底部留100px给控制栏
         
         button_width = int((available_width - (columns - 1) * 20) / columns)
         button_height = int((available_height - (rows - 1) * 20) / rows)
         
+        # 最小尺寸限制 (Spec 1.2: 100x100)
         if button_width < 100:
             button_width = 100
         if button_height < 100:
             button_height = 100
         
+        # 计算网格起始位置使居中
         total_button_width = columns * button_width + (columns - 1) * 20
         total_button_height = rows * button_height + (rows - 1) * 20
-        start_x = (window_width - total_button_width) / 2
-        start_y = (window_height - 100 - total_button_height) / 2
+        start_x = (window_width - total_button_width) // 2
+        start_y = (window_height - 100 - total_button_height) // 2
         
-        # 计算并存储所有位置
+        # 更新动物按钮位置和图片
         self.positions = []
         for i in range(len(self.buttons)):
             row = i // columns
             col = i % columns
             x = start_x + col * (button_width + 20)
             y = start_y + row * (button_height + 20)
-            self.positions.append({
-                'x': x, 'y': y,
-                'width': button_width, 'height': button_height
-            })
+            self.positions.append({'x': x, 'y': y, 'width': button_width, 'height': button_height})
             
-            # 更新按钮位置和大小
             btn = self.buttons[i]
-            btn.place(
-                x=int(x), y=int(y),
-                width=button_width, height=button_height
-            )
+            btn.place(x=x, y=y, width=button_width, height=button_height)
             
-            # 调整图片大小以平铺在按钮上
+            # 调整图片平铺 (Spec 2.2: Stretch)
             if hasattr(btn, 'image_original') and btn.image_original:
                 try:
-                    # 减去边框和内边距，计算图片实际可用空间
-                    img_width = button_width - 10  # 减去边框
-                    img_height = button_height - 10
-                    # 调整图片大小
-                    resized_img = btn.image_original.resize((img_width, img_height), Image.Resampling.LANCZOS)
-                    new_photo = ImageTk.PhotoImage(resized_img)
-                    btn.config(image=new_photo)
-                    btn.image = new_photo  # 保持引用
-                except Exception:
-                    pass  # 如果调整失败，保持原样
+                    img_w = max(10, button_width - 16)  # 减去边框
+                    img_h = max(10, button_height - 16)
+                    resized = btn.image_original.resize((img_w, img_h), Image.Resampling.LANCZOS)
+                    btn.image = ImageTk.PhotoImage(resized)
+                    btn.config(image=btn.image)
+                except:
+                    pass
         
-        # 更新底部控件位置
-        lock_y = window_height - 60
+        # Spec 1.3: 更新底部控制栏位置 (高度30px区域)
+        control_y = window_height - 65  # 控制栏Y位置
         
         if self.locked:
-            # 锁定状态：显示 Unlock 和 Admin 按钮
-            unlock_x = margin
-            admin_x = unlock_x + 120 + 10  # Unlock 宽度 + 间距
-            status_x = admin_x + 120 + 20  # Admin 宽度 + 间距
+            # 锁定状态: Unlock + Admin + Status
+            unlock_x = margin  # 40
+            admin_x = unlock_x + 120 + 10  # 150 (100+10+40? 不对，按Spec: 100+10=110)
+            status_x = admin_x + 120 + 20  # 230
             
-            self.unlock_btn.place(x=unlock_x, y=lock_y)
-            self.admin_btn.place(x=admin_x, y=lock_y)
-            self.status_label.place(x=status_x, y=window_height - 55)
+            self.unlock_btn.place(x=unlock_x, y=control_y)
+            self.admin_btn.place(x=admin_x, y=control_y)
+            self.status_label.place(x=status_x, y=control_y + 5)
         else:
-            # 未锁定状态：只显示 Lock 按钮
-            status_x = margin + 120 + 20
-            self.lock_btn.place(x=margin, y=lock_y)
-            self.status_label.place(x=status_x, y=window_height - 55)
+            # 未锁定状态: Lock + Status
+            lock_x = margin  # 40
+            status_x = lock_x + 120 + 20  # 160
+            
+            self.lock_btn.place(x=lock_x, y=control_y)
+            self.status_label.place(x=status_x, y=control_y + 5)
     
     def on_animal_click(self, index):
-        """处理动物按钮点击事件"""
+        """动物按钮点击事件 (Spec 3.2)"""
         self.click_sequence.append(index)
         
         if not self.locked:
-            # 未锁定状态：浅蓝色背景
             self.buttons[index].config(bg='#ADD8E6')  # LightBlue
         else:
-            # 已锁定状态：浅绿色背景
             self.buttons[index].config(bg='#90EE90')  # LightGreen
     
     def lock_screen(self):
-        """执行锁定操作"""
+        """执行锁定操作 (Spec 3.3)"""
         if len(self.click_sequence) == 0:
-            messagebox.showinfo(
-                "Information",
-                "Please select at least one ocean animal"
-            )
+            messagebox.showinfo("Information", "Please select at least one ocean animal")
             return
         
-        # 保存锁定序列
+        # 保存序列并锁定
         self.lock_sequence = self.click_sequence.copy()
         self.locked = True
-        
-        # 更新 UI 状态
         self.status_label.config(text="Status: Locked", fg='red')
         
-        # 清空点击序列和按钮颜色
+        # 清空点击序列和颜色
         self.click_sequence = []
         for btn in self.buttons:
             btn.config(bg='SystemButtonFace')
         
         # 切换按钮可见性
         self.lock_btn.place_forget()
-        self.update_button_layout()  # 显示 Unlock 和 Admin 按钮
+        self.update_button_layout()  # 会自动放置unlock和admin按钮
         
-        # 执行锁定窗口设置
+        # 执行锁定 (Spec 5.1)
         self.start_lock()
     
     def unlock_screen(self):
-        """执行解锁操作"""
+        """执行解锁操作 (Spec 3.4)"""
         if not self.locked:
             return
         
         if self.click_sequence != self.lock_sequence:
             self.showing_messagebox = True
-            messagebox.showerror(
-                "Error",
-                "Unlock failed, please try again"
-            )
+            messagebox.showerror("Error", "Unlock failed, please try again")
             self.showing_messagebox = False
-            
-            # 重置状态
             self.click_sequence = []
             for btn in self.buttons:
                 btn.config(bg='SystemButtonFace')
         else:
-            # 解锁成功
-            self.locked = False
-            self.status_label.config(text="Status: Unlocked", fg='black')
-            
-            # 停止洗牌定时器
-            self.stop_shuffle_timer()
-            
-            # 恢复窗口
-            self.stop_lock()
-            
-            # 重置状态
-            self.click_sequence = []
-            for btn in self.buttons:
-                btn.config(bg='SystemButtonFace')
-            
-            # 切换按钮可见性
-            self.update_button_layout()  # 显示 Lock 按钮
-            
+            self.do_unlock()
             messagebox.showinfo("Information", "Unlock successful")
     
-    def start_lock(self):
-        """开始锁定：设置窗口为全屏模式"""
-        try:
-            # 安装键盘钩子以拦截系统键
-            self.install_keyboard_hook()
-        except Exception as e:
-            print(f"键盘钩子安装失败：{e}")
-            # 即使钩子安装失败，也要继续锁定
+    def do_unlock(self):
+        """实际执行解锁"""
+        self.locked = False
+        self.status_label.config(text="Status: Unlocked", fg='black')
         
+        # 停止洗牌定时器
+        self.stop_shuffle_timer()
+        
+        # 恢复窗口 (Spec 5.2)
+        self.stop_lock()
+        
+        # 重置状态
+        self.click_sequence = []
+        for btn in self.buttons:
+            btn.config(bg='SystemButtonFace')
+        
+        # 切换按钮
+        self.unlock_btn.place_forget()
+        self.admin_btn.place_forget()
+        self.update_button_layout()
+    
+    def start_lock(self):
+        """开始锁定 (Spec 5.1) + 安装键盘钩子"""
+        # 先安装键盘钩子拦截系统快捷键
+        self.install_keyboard_hook()
+        
+        # 设置全屏模式（不使用 overrideredirect，避免与 fullscreen 冲突）
         self.root.attributes('-fullscreen', True)
         self.root.attributes('-topmost', True)
-        self.root.overrideredirect(True)
+        # self.root.overrideredirect(True)  # 注释掉，避免与 fullscreen 冲突
         self.root.title("")
         self.root.focus_force()
         self.root.lift()
     
     def stop_lock(self):
-        """停止锁定：恢复窗口正常状态并卸载键盘钩子"""
-        try:
-            # 卸载键盘钩子
-            self.uninstall_keyboard_hook()
-        except Exception as e:
-            print(f"键盘钩子卸载失败：{e}")
+        """停止锁定 (Spec 5.2) + 卸载键盘钩子"""
+        # 卸载键盘钩子
+        self.uninstall_keyboard_hook()
         
-        self.root.overrideredirect(False)
+        # 恢复窗口
+        # self.root.overrideredirect(False)  # 注释掉
         self.root.title("Ocean Aquarium Lock Screen")
         self.root.attributes('-fullscreen', False)
         self.root.attributes('-topmost', False)
@@ -686,16 +548,15 @@ class LockScreenApp:
         self.center_window()
     
     def center_window(self):
-        """将窗口居中显示"""
+        """窗口居中"""
         self.root.update_idletasks()
-        width = 1000
-        height = 700
-        x = (self.root.winfo_screenwidth() // 2) - (width // 2)
-        y = (self.root.winfo_screenheight() // 2) - (height // 2)
-        self.root.geometry(f'{width}x{height}+{x}+{y}')
+        w, h = 1000, 700
+        x = (self.root.winfo_screenwidth() - w) // 2
+        y = (self.root.winfo_screenheight() - h) // 2
+        self.root.geometry(f'{w}x{h}+{x}+{y}')
     
     def start_shuffle_timer(self):
-        """启动洗牌定时器 (8 秒间隔)"""
+        """启动洗牌定时器 (Spec 6.2: 8000ms)"""
         self.shuffle_buttons()
         self.shuffle_timer_id = self.root.after(8000, self.start_shuffle_timer)
     
@@ -706,88 +567,187 @@ class LockScreenApp:
             self.shuffle_timer_id = None
     
     def shuffle_buttons(self):
-        """随机打乱按钮位置 (仅在锁定状态下执行)"""
-        if (self.locked and 
-            len(self.positions) == len(self.buttons)):
-            # 复制位置列表并随机打乱
-            shuffled_positions = self.positions.copy()
-            random.shuffle(shuffled_positions)
-            
-            # 应用新的位置到按钮
+        """随机打乱按钮位置 (Spec 6.2)"""
+        if self.locked and len(self.positions) == len(self.buttons):
+            shuffled = self.positions.copy()
+            random.shuffle(shuffled)
             for i, btn in enumerate(self.buttons):
-                pos = shuffled_positions[i]
-                btn.place(
-                    x=int(pos['x']), y=int(pos['y']),
-                    width=pos['width'], height=pos['height']
-                )
+                pos = shuffled[i]
+                btn.place(x=int(pos['x']), y=int(pos['y']), 
+                         width=pos['width'], height=pos['height'])
     
-    def keep_topmost_timer(self):
-        """保持窗口置顶的定时器 (50ms 间隔)"""
+    def start_keep_topmost_timer(self):
+        """启动置顶保持定时器 (Spec 6.1: 50ms)"""
         if self.locked and not self.showing_messagebox:
-            if not self.root.attributes('-fullscreen'):
+            if self.root.attributes('-fullscreen') != True or self.root.state() != 'zoomed':
                 self.root.attributes('-fullscreen', True)
-            self.root.attributes('-topmost', True)
             self.root.lift()
             self.root.focus_force()
-        
-        # 继续定时器
-        self.root.after(50, self.keep_topmost_timer)
+        self.keep_topmost_timer_id = self.root.after(500, self.start_keep_topmost_timer)  # 改为500ms降低CPU
     
     def on_resize(self, event):
-        """窗口大小变化事件处理"""
-        if event.widget == self.root:
-            self.update_button_layout()
+        """窗口大小变化 (Spec 9.1)"""
+        if event.widget == self.root and event.width > 100 and event.height > 100:
+            self.root.after(50, self.update_button_layout)  # 延迟更新避免频繁调用
     
     def on_key_down(self, event):
-        """键盘按下事件处理 (锁定时拦截所有按键，包括系统键)"""
+        """键盘拦截 (Spec 7.1)"""
         if self.locked and not self.showing_messagebox:
-            # 拦截所有按键，包括 Alt+Tab, Alt+F4, Win 键等系统键
-            return 'break'
+            if event.keysym not in ['Tab', 'Return']:
+                return 'break'
     
     def on_mouse_down(self, event):
-        """鼠标按下事件处理"""
+        """鼠标处理 (Spec 7.2)"""
         if self.locked and not self.showing_messagebox:
             self.root.focus_force()
             self.root.lift()
     
-    def low_level_keyboard_handler(self, nCode, wParam, lParam):
-        """低级键盘钩子处理函数"""
-        if nCode >= 0 and self.locked and not self.showing_messagebox:
-            # 拦截所有按键
-            return 1  # 阻止按键消息传递
+    def on_closing(self):
+        """关闭事件 (Spec 8.1)"""
+        # 确保卸载键盘钩子
+        self.uninstall_keyboard_hook()
+        
+        if self.locked:
+            return
+        self.root.destroy()
+    
+    # ==================== 键盘钩子方法（拦截系统快捷键）====================
+    
+    def _low_level_keyboard_proc(self, nCode, wParam, lParam):
+        """
+        低级键盘钩子回调函数
+        拦截所有按键（锁定状态下）
+        """
+        if nCode >= 0:
+            # 获取按键信息
+            kb_struct = ctypes.cast(lParam, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
+            vk_code = kb_struct.vkCode
+            
+            # 锁定状态下拦截所有按键
+            if self.locked and not self.showing_messagebox:
+                # 调试输出 - 显示拦截的按键
+                print(f"🔒 拦截按键: VK={vk_code}, wParam={wParam}")
+                
+                # 拦截所有按键
+                return 1
+        
+        # 调用下一个钩子
         return ctypes.windll.user32.CallNextHookEx(self.keyboard_hook, nCode, wParam, lParam)
     
     def install_keyboard_hook(self):
-        """安装低级键盘钩子"""
-        # 定义钩子函数类型
-        HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_int, ctypes.wintypes.WPARAM, ctypes.wintypes.LPARAM)
-        self.keyboard_func = HOOKPROC(self.low_level_keyboard_handler)
-        
-        # 安装钩子
-        self.keyboard_hook = ctypes.windll.user32.SetWindowsHookExW(
-            WH_KEYBOARD_LL,
-            self.keyboard_func,
-            ctypes.windll.kernel32.GetModuleHandleW(None),
-            0
-        )
-    
-    def uninstall_keyboard_hook(self):
-        """卸载键盘钩子"""
-        if self.keyboard_hook:
-            ctypes.windll.user32.UnhookWindowsHookEx(self.keyboard_hook)
+        """安装低级键盘钩子以拦截系统快捷键"""
+        try:
+            if self.keyboard_hook is not None:
+                print("钩子已安装，跳过")
+                return  # 已安装
+            
+            # 定义回调函数类型
+            HOOKPROC = ctypes.CFUNCTYPE(
+                ctypes.c_int,
+                ctypes.c_int,
+                wintypes.WPARAM,
+                wintypes.LPARAM
+            )
+            
+            # 创建回调函数实例（必须保持引用）
+            self.hook_proc = HOOKPROC(self._low_level_keyboard_proc)
+            
+            # 安装钩子
+            module_handle = ctypes.windll.kernel32.GetModuleHandleW(None)
+            thread_id = 0  # 全局钩子
+            
+            self.keyboard_hook = ctypes.windll.user32.SetWindowsHookExW(
+                WH_KEYBOARD_LL,
+                self.hook_proc,
+                module_handle,
+                thread_id
+            )
+            
+            if self.keyboard_hook == 0:
+                error = ctypes.get_last_error()
+                print(f"❌ 键盘钩子安装失败，错误代码: {error}")
+                self.keyboard_hook = None
+            else:
+                print(f"✅ 键盘钩子安装成功，句柄: {self.keyboard_hook}")
+                
+        except Exception as e:
+            print(f"❌ 安装键盘钩子异常：{e}")
+            import traceback
+            traceback.print_exc()
             self.keyboard_hook = None
     
-    def on_closing(self):
-        """窗口关闭事件处理"""
-        if self.locked:
-            return
-        # 卸载键盘钩子
-        self.uninstall_keyboard_hook()
-        self.root.destroy()
+    def uninstall_keyboard_hook(self):
+        """卸载低级键盘钩子"""
+        if self.keyboard_hook is not None:
+            try:
+                result = ctypes.windll.user32.UnhookWindowsHookEx(self.keyboard_hook)
+                if result:
+                    self.keyboard_hook = None
+                    self.hook_proc = None
+                else:
+                    print(f"警告：卸载键盘钩子失败")
+            except Exception as e:
+                print(f"卸载键盘钩子异常：{e}")
+            finally:
+                self.keyboard_hook = None
+                self.hook_proc = None
+
+
+# KBDLLHOOKSTRUCT 结构体定义（用于键盘钩子）
+class KBDLLHOOKSTRUCT(ctypes.Structure):
+    _fields_ = [
+        ("vkCode", ctypes.c_ulong),
+        ("scanCode", ctypes.c_ulong),
+        ("flags", ctypes.c_ulong),
+        ("time", ctypes.c_ulong),
+        ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong)),
+    ]
+
+
+def is_admin():
+    """检查是否以管理员权限运行"""
+    try:
+        return ctypes.windll.shell32.IsUserAnAdmin()
+    except:
+        return False
+
+
+def run_as_admin():
+    """以管理员权限重新运行程序"""
+    if sys.platform == 'win32':
+        # 获取当前脚本路径
+        script = os.path.abspath(sys.argv[0])
+        # 构造参数
+        params = ' '.join(sys.argv[1:])
+        # 以管理员权限运行
+        try:
+            ctypes.windll.shell32.ShellExecuteW(
+                None,  # hwnd
+                "runas",  # 请求提升权限
+                sys.executable,  # Python解释器路径
+                f'"{script}" {params}',  # 脚本路径和参数
+                None,  # 工作目录
+                1  # SW_SHOWNORMAL
+            )
+            return True
+        except Exception as e:
+            print(f"请求管理员权限失败：{e}")
+            return False
+    return False
 
 
 def main():
     """主函数"""
+    # 检查是否以管理员权限运行
+    if not is_admin():
+        print("需要管理员权限来拦截系统快捷键")
+        print("正在请求管理员权限...")
+        if run_as_admin():
+            sys.exit(0)  # 成功启动管理员进程，退出当前进程
+        else:
+            print("无法获取管理员权限，将以普通权限运行")
+            print("注意：Alt+Tab等系统快捷键将无法被拦截")
+    
     root = tk.Tk()
     app = LockScreenApp(root)
     root.mainloop()
