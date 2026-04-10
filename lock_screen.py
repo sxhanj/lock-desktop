@@ -655,18 +655,29 @@ class LockScreenApp:
             messagebox.showinfo("Information", "Unlock successful")
     
     def start_lock(self):
-        """开始锁定：设置窗口为全屏模式并安装键盘钩子"""
+        """开始锁定：设置窗口为全屏模式"""
+        try:
+            # 安装键盘钩子以拦截系统键
+            self.install_keyboard_hook()
+        except Exception as e:
+            print(f"键盘钩子安装失败：{e}")
+            # 即使钩子安装失败，也要继续锁定
+        
         self.root.attributes('-fullscreen', True)
         self.root.attributes('-topmost', True)
         self.root.overrideredirect(True)
         self.root.title("")
-        # 安装键盘钩子以拦截系统键
-        self.install_keyboard_hook()
+        self.root.focus_force()
+        self.root.lift()
     
     def stop_lock(self):
         """停止锁定：恢复窗口正常状态并卸载键盘钩子"""
-        # 卸载键盘钩子
-        self.uninstall_keyboard_hook()
+        try:
+            # 卸载键盘钩子
+            self.uninstall_keyboard_hook()
+        except Exception as e:
+            print(f"键盘钩子卸载失败：{e}")
+        
         self.root.overrideredirect(False)
         self.root.title("Ocean Aquarium Lock Screen")
         self.root.attributes('-fullscreen', False)
